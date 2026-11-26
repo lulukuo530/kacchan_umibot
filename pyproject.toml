@@ -1,0 +1,22 @@
+[project]
+name = "kacchan-umibot"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "caldav>=3.7.0",
+    "google-auth>=2.63.1",
+    "requests>=2.34.2",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
