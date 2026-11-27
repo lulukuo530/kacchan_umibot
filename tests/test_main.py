@@ -31,13 +31,13 @@ def test_build_message_notes_failed_source(monkeypatch):
     monkeypatch.setattr(app.calendar, "fetch_events", Mock(return_value=[ev]))
     monkeypatch.setattr(app.apple_calendar, "make_calendars", Mock(side_effect=OSError))
     monkeypatch.setattr(app.gmail, "make_session", Mock())
-    mail = {"from": "王小明", "subject": "會議通知", "snippet": "10:30"}
+    mail = {"from": "王小明", "subject": "會議通知 <A&B>"}
     monkeypatch.setattr(app.gmail, "fetch_schedule_mails", Mock(return_value=[mail]))
 
     text = app.build_message(datetime(2026, 11, 27, 8, 0, tzinfo=TZ))
 
-    assert "09:30 開會" in text
-    assert "📧 信件中的行程（近三天）\n• 王小明：會議通知\n  10:30" in text
+    assert "<pre>" in text and "09:30 開會" in text
+    assert "📧 信件中的行程（近三天）\n• 會議通知 &lt;A&amp;B&gt;" in text
     assert text.endswith("⚠️ 讀取失敗：Apple 日曆")
 
 
@@ -56,12 +56,12 @@ def test_build_message_omits_mail_section_when_gmail_fails(monkeypatch):
     assert text.endswith("⚠️ 讀取失敗：Gmail")
 
 
-def test_telegram_send_posts_and_truncates(monkeypatch):
+def test_telegram_send_posts_html(monkeypatch):
     post = Mock()
     monkeypatch.setattr(telegram.requests, "post", post)
-    telegram.send("tok", "123", "x" * 5000)
+    telegram.send("tok", "123", "<pre>x</pre>")
     assert post.call_args.args[0].endswith("/bottok/sendMessage")
-    assert len(post.call_args.kwargs["data"]["text"]) == 4096
+    assert post.call_args.kwargs["data"]["parse_mode"] == "HTML"
     post.return_value.raise_for_status.assert_called_once()
 
 
@@ -71,3 +71,20 @@ def test_telegram_send_raises_on_http_error(monkeypatch):
     monkeypatch.setattr(telegram.requests, "post", post)
     with pytest.raises(RuntimeError):
         telegram.send("tok", "123", "hi")
+
+
+def test_build_message_puts_reminders_on_top(monkeypatch):
+    for k in ("GOOGLE_CALENDAR_ID", "ICLOUD_USERNAME", "ICLOUD_APP_PASSWORD", "GMAIL_TOKEN_FILE"):
+        monkeypatch.setenv(k, "x")
+    monkeypatch.setattr(app.calendar, "make_session", Mock())
+    monkeypatch.setattr(app.calendar, "fetch_events", Mock(return_value=[]))
+    monkeypatch.setattr(app.apple_calendar, "make_calendars", Mock())
+    visit = {"summary": "貝恩動物醫院", "start": {"date": "2026-11-28"}}
+    monkeypatch.setattr(app.apple_calendar, "fetch_events", Mock(return_value=[visit]))
+    monkeypatch.setattr(app.gmail, "make_session", Mock())
+    monkeypatch.setattr(app.gmail, "fetch_schedule_mails", Mock(return_value=[]))
+
+    text = app.build_message(datetime(2026, 12, 8, 8, 0, tzinfo=TZ))
+
+    assert text.startswith("🔔 預約提醒\n• 貝恩動物醫院：上次 11/28，已 10 天")
+    assert text.index("🔔") < text.index("📅")

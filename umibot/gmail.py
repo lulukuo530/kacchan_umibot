@@ -1,6 +1,5 @@
 """行程相關信件：用 OAuth refresh token 讀 Gmail（唯讀）。"""
 
-import html
 from email.header import decode_header, make_header
 from email.utils import parseaddr
 
@@ -44,7 +43,6 @@ def fetch_schedule_mails(session, query: str = QUERY) -> list[dict]:
             {
                 "from": name or addr or "(未知寄件人)",
                 "subject": _decode(headers.get("Subject", "")) or "(無主旨)",
-                "snippet": html.unescape(r.json().get("snippet", "")),
             }
         )
     return mails
@@ -53,4 +51,4 @@ def fetch_schedule_mails(session, query: str = QUERY) -> list[dict]:
 def format_mails(mails: list[dict]) -> str:
     if not mails:
         return "近三天沒有行程相關信件"
-    return "\n".join(f"• {m['from']}：{m['subject']}\n  {m['snippet'][:100]}" for m in mails)
+    return "\n".join(f"• {m['subject']}" for m in mails)
