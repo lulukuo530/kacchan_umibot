@@ -1,4 +1,4 @@
-"""每週行程：python -m umibot [--dry-run]"""
+"""每日訊息：python -m umibot [--dry-run] [--now=YYYY-MM-DD]"""
 
 import html
 import logging
@@ -6,7 +6,7 @@ import os
 import sys
 from datetime import datetime, time, timedelta
 
-from umibot import apple_calendar, calendar, gmail, telegram
+from umibot import apple_calendar, calendar, garmin, gmail, telegram, weather
 from umibot.calendar import TZ
 from umibot.digest import format_week_table
 from umibot.reminders import due_reminders
@@ -31,6 +31,7 @@ def collect(sources: dict) -> tuple[dict, list[str]]:
 
 def build_message(now: datetime) -> str:
     env = os.environ
+    today = now.astimezone(TZ).date()
     start = now - timedelta(days=LOOKBACK)
     span = LOOKBACK + LOOKAHEAD
     sources = {
@@ -42,23 +43,27 @@ def build_message(now: datetime) -> str:
             start,
             span,
         ),
+        "Garmin": lambda: garmin.fetch_status(garmin.make_session(env["GARMIN_API_KEY"]), today),
+        "天氣": lambda: weather.fetch_weather_code(today),
         "Gmail": lambda: gmail.fetch_schedule_mails(gmail.make_session(env["GMAIL_TOKEN_FILE"])),
     }
     results, failed = collect(sources)
     events = results.get("Google 日曆", []) + results.get("Apple 日曆", [])
-    today = now.astimezone(TZ).date()
-    table = format_week_table(events, today, DAYS)
-    text = f"📅 接下來一週行程\n<pre>{html.escape(table)}</pre>"
+
+    sections = [weather.greeting(results.get("天氣"))]
     if reminders := due_reminders(events, today):
         lines = "\n".join(f"• {html.escape(r)}" for r in reminders)
-        text = f"🔔 預約提醒\n{lines}\n\n" + text
+        sections.append(f"🔔 預約提醒\n{lines}")
+    table = format_week_table(events, today, DAYS)
+    sections.append(f"📅 接下來一週行程\n<pre>{html.escape(table)}</pre>")
     if "Gmail" in results:
-        text += "\n\n📧 信件中的行程（近三天）\n" + html.escape(
-            gmail.format_mails(results["Gmail"])
-        )
+        mails = html.escape(gmail.format_mails(results["Gmail"]))
+        sections.append(f"📧 信件中的行程（近三天）\n{mails}")
+    if "Garmin" in results:
+        sections.append("💪 今日狀態\n" + html.escape(garmin.format_status(results["Garmin"])))
     if failed:
-        text += "\n\n⚠️ 讀取失敗：" + "、".join(failed)
-    return text
+        sections.append("⚠️ 讀取失敗：" + "、".join(failed))
+    return "\n\n".join(sections)
 
 
 def main() -> None:

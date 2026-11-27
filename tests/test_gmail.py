@@ -1,6 +1,6 @@
 from unittest.mock import Mock
 
-from umibot.gmail import API, QUERY, fetch_schedule_mails, format_mails
+from umibot.gmail import API, QUERY, fetch_schedule_mails, format_mails, split_subject
 
 
 def _resp(data):
@@ -39,11 +39,23 @@ def test_fetch_schedule_mails_no_messages():
     session.get.return_value.raise_for_status.assert_called_once()
 
 
-def test_format_mails():
+def test_split_subject():
+    assert split_subject(
+        "Invitation: Hiring Manager Interview @ Fri 2026-12-04 10:30 - 11:00 (GMT+8) (me@gmail.com)"
+    ) == ("Hiring Manager Interview", "Fri 2026-12-04 10:30 - 11:00 (GMT+8)")
+    assert split_subject("Re: Re: 訂位確認") == ("訂位確認", "")
+    assert split_subject("Updated invitation: 會議 (a@b.com)") == ("會議", "")
+
+
+def test_format_mails_merges_same_title_and_prefers_time():
+    mails = [
+        {"from": "A", "subject": "Netskope Interview Availability"},
+        {"from": "B", "subject": "Re: Netskope Interview Availability"},
+        {"from": "C", "subject": "Invitation: 面試 @ 12/04 10:30 (x@y.com)"},
+        {"from": "D", "subject": "面試"},
+    ]
+    assert format_mails(mails) == ("• Netskope Interview Availability\n• 面試\n  🕒 12/04 10:30")
     assert format_mails([]) == "近三天沒有行程相關信件"
-    assert format_mails([{"from": "A", "subject": "B"}, {"from": "C", "subject": "D"}]) == (
-        "• B\n• D"
-    )
 
 
 def test_query_is_primary_three_days_subject_keywords():

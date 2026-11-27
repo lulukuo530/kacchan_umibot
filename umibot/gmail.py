@@ -1,5 +1,6 @@
 """行程相關信件：用 OAuth refresh token 讀 Gmail（唯讀）。"""
 
+import re
 from email.header import decode_header, make_header
 from email.utils import parseaddr
 
@@ -48,7 +49,22 @@ def fetch_schedule_mails(session, query: str = QUERY) -> list[dict]:
     return mails
 
 
+_PREFIX = re.compile(r"^((re|fwd?|invitation|updated invitation)\s*:\s*)+", re.IGNORECASE)
+_GUEST = re.compile(r"\s*\([^()]*@[^()]*\)$")  # 行事曆邀請主旨結尾的收件人信箱
+
+
+def split_subject(subject: str) -> tuple[str, str]:
+    """去掉 Re:／Invitation: 與結尾信箱；行事曆邀請「標題 @ 時間」拆成 (標題, 時間)。"""
+    title, _, when = _GUEST.sub("", _PREFIX.sub("", subject.strip())).partition(" @ ")
+    return title.strip(), when.strip()
+
+
 def format_mails(mails: list[dict]) -> str:
-    if not mails:
+    """同一標題的信（回信、改期）合併成一筆，有時間的優先。"""
+    merged: dict[str, str] = {}
+    for m in mails:
+        title, when = split_subject(m["subject"])
+        merged[title] = merged.get(title) or when
+    if not merged:
         return "近三天沒有行程相關信件"
-    return "\n".join(f"• {m['subject']}" for m in mails)
+    return "\n".join(f"• {t}" + (f"\n  🕒 {w}" if w else "") for t, w in merged.items())

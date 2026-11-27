@@ -6,6 +6,15 @@ import pytest
 from umibot import __main__ as app
 from umibot import telegram
 from umibot.calendar import TZ
+from umibot.garmin import Status
+
+
+@pytest.fixture(autouse=True)
+def fake_garmin_and_weather(monkeypatch):
+    monkeypatch.setenv("GARMIN_API_KEY", "k")
+    monkeypatch.setattr(app.weather, "fetch_weather_code", Mock(return_value=0))
+    monkeypatch.setattr(app.garmin, "make_session", Mock())
+    monkeypatch.setattr(app.garmin, "fetch_status", Mock(return_value=Status(80, 7.5, 89, [1, 1])))
 
 
 def test_collect_survives_a_failing_source():
@@ -86,5 +95,48 @@ def test_build_message_puts_reminders_on_top(monkeypatch):
 
     text = app.build_message(datetime(2026, 12, 8, 8, 0, tzinfo=TZ))
 
-    assert text.startswith("🔔 預約提醒\n• 貝恩動物醫院：上次 11/28，已 10 天")
+    assert text.startswith(
+        "お早うございます ☀️\n\n🔔 預約提醒\n• 貝恩動物醫院：上次 11/28，已 10 天"
+    )
     assert text.index("🔔") < text.index("📅")
+
+
+def test_build_message_section_order_and_garmin_failure(monkeypatch):
+    for k in ("GOOGLE_CALENDAR_ID", "ICLOUD_USERNAME", "ICLOUD_APP_PASSWORD", "GMAIL_TOKEN_FILE"):
+        monkeypatch.setenv(k, "x")
+    monkeypatch.setattr(app.calendar, "make_session", Mock())
+    monkeypatch.setattr(app.calendar, "fetch_events", Mock(return_value=[]))
+    monkeypatch.setattr(app.apple_calendar, "make_calendars", Mock())
+    visit = {"summary": "貝恩動物醫院", "start": {"date": "2026-11-28"}}
+    monkeypatch.setattr(app.apple_calendar, "fetch_events", Mock(return_value=[visit]))
+    monkeypatch.setattr(app.gmail, "make_session", Mock())
+    monkeypatch.setattr(app.gmail, "fetch_schedule_mails", Mock(return_value=[]))
+    now = datetime(2026, 12, 8, 8, 0, tzinfo=TZ)
+
+    text = app.build_message(now)
+
+    assert text.index("🔔") < text.index("📅") < text.index("📧") < text.index("💪 今日狀態")
+    assert "今天建議：適合正常訓練" in text
+
+    monkeypatch.setattr(app.garmin, "make_session", Mock(side_effect=OSError))
+    text = app.build_message(now)
+    assert "💪" not in text and text.endswith("⚠️ 讀取失敗：Garmin")
+
+
+def test_build_message_starts_with_greeting_and_survives_weather_failure(monkeypatch):
+    for k in ("GOOGLE_CALENDAR_ID", "ICLOUD_USERNAME", "ICLOUD_APP_PASSWORD", "GMAIL_TOKEN_FILE"):
+        monkeypatch.setenv(k, "x")
+    monkeypatch.setattr(app.calendar, "make_session", Mock())
+    monkeypatch.setattr(app.calendar, "fetch_events", Mock(return_value=[]))
+    monkeypatch.setattr(app.apple_calendar, "make_calendars", Mock())
+    monkeypatch.setattr(app.apple_calendar, "fetch_events", Mock(return_value=[]))
+    monkeypatch.setattr(app.gmail, "make_session", Mock())
+    monkeypatch.setattr(app.gmail, "fetch_schedule_mails", Mock(return_value=[]))
+    now = datetime(2026, 12, 8, 8, 0, tzinfo=TZ)
+
+    assert app.build_message(now).startswith("お早うございます ☀️\n\n📅")
+
+    monkeypatch.setattr(app.weather, "fetch_weather_code", Mock(side_effect=OSError))
+    text = app.build_message(now)
+    assert text.startswith("お早うございます\n\n📅")
+    assert text.endswith("⚠️ 讀取失敗：天氣")
