@@ -4,3 +4,5 @@ export GOOGLE_APPLICATION_CREDENTIALS=secrets/google-sa.json
 export GOOGLE_CALENDAR_ID=
 export ICLOUD_USERNAME=
 export ICLOUD_APP_PASSWORD=
+export GMAIL_OAUTH_CLIENT_FILE=secrets/your-oauth-client.json
+export GMAIL_TOKEN_FILE=secrets/gmail-token.json

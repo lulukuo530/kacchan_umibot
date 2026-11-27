@@ -5,7 +5,7 @@ import os
 import sys
 from datetime import datetime
 
-from umibot import apple_calendar, calendar, telegram
+from umibot import apple_calendar, calendar, gmail, telegram
 from umibot.calendar import TZ
 from umibot.digest import format_week
 
@@ -13,16 +13,16 @@ DAYS = 7
 log = logging.getLogger(__name__)
 
 
-def collect(sources: dict) -> tuple[list[dict], list[str]]:
+def collect(sources: dict) -> tuple[dict, list[str]]:
     """單一來源失敗不影響其他來源，失敗的來源名稱回傳給訊息註記。"""
-    events, failed = [], []
+    results, failed = {}, []
     for name, fetch in sources.items():
         try:
-            events += fetch()
+            results[name] = fetch()
         except Exception:
             log.exception("%s 讀取失敗", name)
             failed.append(name)
-    return events, failed
+    return results, failed
 
 
 def build_message(now: datetime) -> str:
@@ -36,9 +36,13 @@ def build_message(now: datetime) -> str:
             now,
             DAYS,
         ),
+        "Gmail": lambda: gmail.fetch_schedule_mails(gmail.make_session(env["GMAIL_TOKEN_FILE"])),
     }
-    events, failed = collect(sources)
+    results, failed = collect(sources)
+    events = results.get("Google 日曆", []) + results.get("Apple 日曆", [])
     text = "📅 接下來一週行程\n\n" + format_week(events, now.astimezone(TZ).date(), DAYS)
+    if "Gmail" in results:
+        text += "\n\n📧 信件中的行程（近三天）\n" + gmail.format_mails(results["Gmail"])
     if failed:
         text += "\n\n⚠️ 讀取失敗：" + "、".join(failed)
     return text
