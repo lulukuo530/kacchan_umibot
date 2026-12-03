@@ -16,10 +16,11 @@ def start_of(event: dict) -> tuple[date, bool, time]:
     return date.fromisoformat(s["date"]), False, time.min  # 全天活動排在當天最前面
 
 
-def _line(event: dict) -> str:
-    _, timed, t = start_of(event)
-    title = event.get("summary", "(無標題)")
-    return f"{t:%H:%M} {title}" if timed else f"全天 {title}"
+def title_of(event: dict) -> str:
+    if title := event.get("summary"):
+        return title
+    # 私人活動對只有「查看詳情」權限的 service account 會被 Google 隱藏標題
+    return "(私人行程)" if event.get("visibility") == "private" else "(無標題)"
 
 
 def _days(event: dict, first_day: date, last_day: date) -> list[date]:
@@ -67,6 +68,6 @@ def format_week_table(events: list[dict], first_day: date, days: int = 7) -> str
         for n, e in enumerate(by_day.get(d, [])):
             _, timed, t = start_of(e)
             when = f"{t:%H:%M}" if timed else "全天"
-            rows.append((label if n == 0 else "", when, e.get("summary", "(無標題)")))
+            rows.append((label if n == 0 else "", when, title_of(e)))
     w = [max(_width(r[c]) for r in rows) for c in range(2)]
     return "\n".join(f"{_pad(a, w[0])} {_pad(b, w[1])} {c}".rstrip() for a, b, c in rows)

@@ -1,6 +1,6 @@
 from datetime import date
 
-from umibot.digest import _width, format_week_table
+from umibot.digest import _width, format_week_table, title_of
 
 
 def test_table_groups_sorts_and_marks_empty_days():
@@ -43,3 +43,10 @@ def test_columns_align_by_display_width_not_character_count():
     head, row = format_week_table(events, date(2026, 11, 27), days=1).splitlines()
     # 全形字佔 2 欄寬：表頭「行程」與資料列「x」的顯示起點相同
     assert _width(head[: head.index("行程")]) == _width(row[: row.index("x")])
+
+
+def test_title_of_labels_hidden_private_events():
+    assert title_of({"summary": "開會", "visibility": "private"}) == "開會"
+    assert title_of({"visibility": "private"}) == "(私人行程)"
+    assert title_of({"visibility": "default"}) == "(無標題)"
+    assert title_of({}) == "(無標題)"

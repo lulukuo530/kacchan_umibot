@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import Mock
 
 import pytest
@@ -40,13 +40,13 @@ def test_build_message_notes_failed_source(monkeypatch):
     monkeypatch.setattr(app.calendar, "fetch_events", Mock(return_value=[ev]))
     monkeypatch.setattr(app.apple_calendar, "make_calendars", Mock(side_effect=OSError))
     monkeypatch.setattr(app.gmail, "make_session", Mock())
-    mail = {"from": "王小明", "subject": "會議通知 <A&B>"}
+    mail = {"from": "王小明", "subject": "會議通知 <A&B>", "date": date(2026, 12, 9)}
     monkeypatch.setattr(app.gmail, "fetch_schedule_mails", Mock(return_value=[mail]))
 
     text = app.build_message(datetime(2026, 11, 27, 8, 0, tzinfo=TZ))
 
     assert "<pre>" in text and "09:30 開會" in text
-    assert "📧 信件中的行程（近三天）\n• 會議通知 &lt;A&amp;B&gt;" in text
+    assert "📧 信件中的行程（未來七天）\n• 會議通知 &lt;A&amp;B&gt;\n  🕒 12/09（三）" in text
     assert text.endswith("⚠️ 讀取失敗：Apple 日曆")
 
 

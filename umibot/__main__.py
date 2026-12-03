@@ -45,7 +45,9 @@ def build_message(now: datetime) -> str:
         ),
         "Garmin": lambda: garmin.fetch_status(garmin.make_session(env["GARMIN_API_KEY"]), today),
         "天氣": lambda: weather.fetch_weather_code(today),
-        "Gmail": lambda: gmail.fetch_schedule_mails(gmail.make_session(env["GMAIL_TOKEN_FILE"])),
+        "Gmail": lambda: gmail.fetch_schedule_mails(
+            gmail.make_session(env["GMAIL_TOKEN_FILE"]), today, DAYS
+        ),
     }
     results, failed = collect(sources)
     events = results.get("Google 日曆", []) + results.get("Apple 日曆", [])
@@ -58,7 +60,7 @@ def build_message(now: datetime) -> str:
     sections.append(f"📅 接下來一週行程\n<pre>{html.escape(table)}</pre>")
     if "Gmail" in results:
         mails = html.escape(gmail.format_mails(results["Gmail"]))
-        sections.append(f"📧 信件中的行程（近三天）\n{mails}")
+        sections.append(f"📧 信件中的行程（未來七天）\n{mails}")
     if "Garmin" in results:
         sections.append("💪 今日狀態\n" + html.escape(garmin.format_status(results["Garmin"])))
     if failed:
