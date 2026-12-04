@@ -8,6 +8,7 @@ def send(token: str, chat_id: str, text: str) -> None:
             "chat_id": chat_id,
             "text": text,
             "parse_mode": "HTML",
+            "disable_web_page_preview": "true",  # 新聞連結不要展開預覽
         },  # 超過 4096 字會 400，一週訊息用不到
         timeout=30,
     )

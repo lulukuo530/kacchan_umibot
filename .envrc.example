@@ -8,3 +8,4 @@ export GMAIL_OAUTH_CLIENT_FILE=secrets/your-oauth-client.json
 export GMAIL_TOKEN_FILE=secrets/gmail-token.json
 export GARMIN_API_KEY=
 export CLOUDSDK_ACTIVE_CONFIG_NAME=umibot
+export ANTHROPIC_API_KEY=""

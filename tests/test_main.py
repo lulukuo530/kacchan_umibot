@@ -71,6 +71,7 @@ def test_telegram_send_posts_html(monkeypatch):
     telegram.send("tok", "123", "<pre>x</pre>")
     assert post.call_args.args[0].endswith("/bottok/sendMessage")
     assert post.call_args.kwargs["data"]["parse_mode"] == "HTML"
+    assert post.call_args.kwargs["data"]["disable_web_page_preview"] == "true"
     post.return_value.raise_for_status.assert_called_once()
 
 

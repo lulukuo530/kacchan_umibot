@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 BASE = "https://personal.connectapi.garmin.com"
 TIMEOUT = 30
@@ -30,14 +32,19 @@ class Status:
 
 
 def make_session(api_key: str) -> requests.Session:
+    session = requests.Session()
+    # Garmin 偶爾回 5xx（如 504），等 1、2、4 秒各重試一次；換 token 是 POST，也要納入
+    retry = Retry(
+        total=3, backoff_factor=1, status_forcelist=[500, 502, 503, 504], allowed_methods=None
+    )
+    session.mount("https://", HTTPAdapter(max_retries=retry))
     # access token 24 小時有效且沒有 refresh，每次執行都用金鑰換新的
-    resp = requests.post(
+    resp = session.post(
         f"{BASE}/personalapitoken-service/personal-api/personal-api-key/token",
         headers={"Authorization": f"ApiKey {api_key}"},
         timeout=TIMEOUT,
     )
     resp.raise_for_status()
-    session = requests.Session()
     session.headers["Authorization"] = f"Bearer {resp.text.strip()}"
     return session
 

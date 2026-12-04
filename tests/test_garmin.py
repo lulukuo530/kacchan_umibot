@@ -25,13 +25,23 @@ def _session(**by_path):
 
 def test_make_session_exchanges_key_for_bearer_token(monkeypatch):
     post = Mock(return_value=Mock(text=" jwt-token\n"))
-    monkeypatch.setattr(garmin.requests, "post", post)
+    monkeypatch.setattr(garmin.requests.Session, "post", post)
 
     session = make_session("KEY")
 
     assert post.call_args.kwargs["headers"] == {"Authorization": "ApiKey KEY"}
     assert session.headers["Authorization"] == "Bearer jwt-token"
     post.return_value.raise_for_status.assert_called_once()
+
+
+def test_make_session_retries_5xx_three_times_including_post(monkeypatch):
+    monkeypatch.setattr(garmin.requests.Session, "post", Mock(return_value=Mock(text="t")))
+
+    retry = make_session("KEY").get_adapter(garmin.BASE).max_retries
+
+    assert retry.total == 3
+    assert 504 in retry.status_forcelist
+    assert retry.is_retry("POST", 504)
 
 
 def test_fetch_status_parses_battery_sleep_and_week_counts():

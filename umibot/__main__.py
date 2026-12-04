@@ -6,7 +6,7 @@ import os
 import sys
 from datetime import datetime, time, timedelta
 
-from umibot import apple_calendar, calendar, garmin, gmail, telegram, weather
+from umibot import apple_calendar, calendar, garmin, gmail, news, telegram, weather
 from umibot.calendar import TZ
 from umibot.digest import format_week_table
 from umibot.reminders import due_reminders
@@ -68,6 +68,26 @@ def build_message(now: datetime) -> str:
     return "\n\n".join(sections)
 
 
+def build_news() -> str:
+    """各分類獨立抓取；失敗的分類略過，全部失敗則回空字串（不送）。"""
+    sections, failed = collect(
+        {name: lambda u=url: news.fetch_headlines(u) for name, url in news.SECTIONS.items()}
+    )
+    items = [i for group in sections.values() for i in group]
+    summaries = None
+    if items:
+        got, bad = collect({"AI 摘要": lambda: news.summarize(items)})
+        summaries, failed = got.get("AI 摘要"), failed + bad
+    text = news.format_news(sections, summaries)
+    if failed:
+        text += (
+            ("\n\n" if text else "")
+            + "⚠️ 讀取失敗："
+            + "、".join(n if n == "AI 摘要" else f"{n}新聞" for n in failed)
+        )
+    return text
+
+
 def main() -> None:
     now = datetime.now(TZ)
     demo = next((a for a in sys.argv if a.startswith("--now=")), None)
@@ -76,10 +96,12 @@ def main() -> None:
     text = build_message(now)
     if demo:
         text = f"（示範：假設今天是 {now:%m/%d}）\n\n" + text
-    if "--dry-run" in sys.argv:
-        print(text)
-    else:
-        telegram.send(os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"], text)
+    texts = [text, build_news()]  # 新聞獨立成第二則訊息，抓不到不影響行程
+    for t in filter(None, texts):
+        if "--dry-run" in sys.argv:
+            print(t, end="\n\n")
+        else:
+            telegram.send(os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"], t)
 
 
 if __name__ == "__main__":
