@@ -40,6 +40,18 @@ Job 名稱 `umibot`，排程 `umibot-daily`（Secret 已放在 Secret Manager，
 gcloud run jobs execute umibot --region asia-east1 --wait
 ```
 
+### 自動部署（GitHub Actions）
+
+push 到 `main`（或在 Actions 頁手動按 Run workflow）時，`.github/workflows/deploy.yml` 會先跑 `pytest`，通過後執行 `scripts/deploy.sh`。用 Workload Identity Federation 登入 GCP，GitHub 不存任何金鑰。
+
+第一次使用前，在本機跑一次（需要已登入的 gcloud）：
+
+```
+direnv exec . scripts/setup_github_deploy.sh
+```
+
+它會建立 `github-deployer` service account 與 WIF pool/provider（只允許這個 repo），最後印出要加到 GitHub repo → Settings → Secrets and variables → Actions → **Variables** 的五個值：`GCP_WORKLOAD_IDENTITY_PROVIDER`、`GCP_DEPLOY_SA`、`TELEGRAM_CHAT_ID`、`GOOGLE_CALENDAR_ID`、`ICLOUD_USERNAME`。
+
 ## 隱私
 
 只以唯讀權限讀取自己的 Gmail 與日曆，資料僅在記憶體中處理，不儲存、不分享。詳見 [PRIVACY.md](PRIVACY.md)。
