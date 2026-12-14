@@ -42,15 +42,12 @@ gcloud run jobs execute umibot --region asia-east1 --wait
 
 ### 自動部署（GitHub Actions）
 
-push 到 `main`（或在 Actions 頁手動按 Run workflow）時，`.github/workflows/deploy.yml` 會先跑 `pytest`，通過後執行 `scripts/deploy.sh`。用 Workload Identity Federation 登入 GCP，GitHub 不存任何金鑰。
+push 到 `main` 時，`.github/workflows/deploy.yml` 會先跑測試，通過後執行 `scripts/deploy.sh`；只改 `*.md` 或 `.claude/` 不會部署。也可以在 GitHub 的 Actions 頁面手動執行（workflow_dispatch）。
 
-第一次使用前，在本機跑一次（需要已登入的 gcloud）：
-
-```
-direnv exec . scripts/setup_github_deploy.sh
-```
-
-它會建立 `github-deployer` service account 與 WIF pool/provider（只允許這個 repo），最後印出要加到 GitHub repo → Settings → Secrets and variables → Actions → **Variables** 的五個值：`GCP_WORKLOAD_IDENTITY_PROVIDER`、`GCP_DEPLOY_SA`、`TELEGRAM_CHAT_ID`、`GOOGLE_CALENDAR_ID`、`ICLOUD_USERNAME`。
+- 用 Workload Identity 登入 Google Cloud，不存金鑰；只信任本 repo 的 `main` 分支，部署用 service account 為 `umibot-deployer`。
+- 一次性設定：在 Cloud Shell 執行 `bash scripts/setup_github_deploy.sh`，把最後印出的 `WIF_PROVIDER`、`DEPLOY_SA` 設成 repo 的 Variables。
+- repo 的 Secrets 需要 `TELEGRAM_CHAT_ID`、`GOOGLE_CALENDAR_ID`、`ICLOUD_USERNAME`（部署時帶入的環境變數）。
+- 沒設定 `WIF_PROVIDER` 時只跑測試、不部署。
 
 ## 隱私
 
